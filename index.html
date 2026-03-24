@@ -443,17 +443,55 @@
   }
 
   @media (max-width: 680px) {
-    .ticker-row { padding: 20px 20px; gap: 5px; }
+    .ticker-row { padding: 20px; gap: 5px; }
     .flap-cell { width: 48px; height: 66px; }
     .flap-cell.small { width: 36px; height: 50px; }
     .char-static, .char-flip { font-size: 44px; line-height: 66px; }
     .flap-cell.small .char-static, .flap-cell.small .char-flip { font-size: 32px; line-height: 50px; }
     .sep-dot { font-size: 44px; line-height: 66px; }
     .pipe-sep { height: 50px; margin: 0 8px; }
-    .site-header { flex-direction: column; gap: 8px; align-items: flex-start; }
     .time-strip { flex-wrap: wrap; }
     .time-cell { min-width: 45%; }
-    .calc-result-value { font-size: 16px; }
+    .calc-result-value { font-size: 18px; }
+  }
+
+  @media (max-width: 480px) {
+    .page { padding: 20px 14px 48px; }
+
+    /* Header */
+    .site-header { padding-bottom: 16px; margin-bottom: 24px; }
+    .site-logo { font-size: 10px; letter-spacing: 0.15em; }
+    .site-meta { display: none; }
+    .header-right { gap: 10px; }
+
+    /* Flap board */
+    .ticker-row { padding: 12px 14px; gap: 3px; }
+    .digit-group { gap: 3px; }
+    .flap-cell { width: 42px; height: 56px; }
+    .flap-cell.small { width: 30px; height: 42px; }
+    .char-static, .char-flip { font-size: 37px; line-height: 56px; }
+    .flap-cell.small .char-static, .flap-cell.small .char-flip { font-size: 26px; line-height: 42px; }
+    .sep-dot { font-size: 37px; line-height: 56px; }
+    .pipe-sep { display: none; }
+
+    /* Time strip */
+    .time-cell { min-width: 50%; }
+    .time-cell-value { font-size: 12px; }
+
+    /* Calc panel */
+    .calc-section { margin-top: 28px; }
+    .calc-row { gap: 10px; padding: 9px 14px; }
+    .calc-row-label { font-size: 10px; }
+    .calc-row-value { font-size: 11px; }
+    .calc-formula-row { padding: 9px 14px; font-size: 10px; overflow-wrap: break-word; }
+    .calc-result-row { padding: 12px 14px; gap: 10px; }
+    .calc-result-label { font-size: 9px; }
+    .calc-result-value { font-size: 15px; }
+
+    /* Footer */
+    .site-footer { flex-direction: column; gap: 6px; margin-top: 32px; }
+    .footer-right { display: none; }
+    .footer-left { font-size: 9px; }
   }
 
   .page { animation: fadeIn 0.8s ease both; }
@@ -467,6 +505,25 @@
     align-items: center;
     gap: 16px;
   }
+
+  .mute-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    color: var(--text-dim);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .mute-btn:hover { color: var(--text-muted); }
+  .mute-btn.muted { color: var(--text-dim); opacity: 0.5; }
+  .mute-btn svg { display: block; }
 
   .theme-toggle {
     display: flex;
@@ -510,6 +567,13 @@
     <div class="site-logo">Starfleet Chronometer</div>
     <div class="header-right">
       <div class="site-meta">United Federation of Planets</div>
+      <button class="mute-btn" id="mute-btn" title="Toggle sound">
+        <svg id="mute-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="2,5 5,5 8,2 8,12 5,9 2,9"/>
+          <path d="M10 4.5a3.5 3.5 0 0 1 0 5"/>
+          <path d="M11.5 3a5.5 5.5 0 0 1 0 8"/>
+        </svg>
+      </button>
       <div class="theme-toggle" id="theme-toggle">
         <button class="theme-btn" data-mode="system" title="System">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -636,12 +700,33 @@
 })();
 
 (function(){
+  const MUTE_KEY = 'stardate-muted';
+  let muted = localStorage.getItem(MUTE_KEY) === 'true';
+  const muteBtn = document.getElementById('mute-btn');
+  const muteIcon = document.getElementById('mute-icon');
+  const SVG_ON  = '<polygon points="2,5 5,5 8,2 8,12 5,9 2,9"/><path d="M10 4.5a3.5 3.5 0 0 1 0 5"/><path d="M11.5 3a5.5 5.5 0 0 1 0 8"/>';
+  const SVG_OFF = '<polygon points="2,5 5,5 8,2 8,12 5,9 2,9"/><line x1="11" y1="4" x2="5" y2="10"/><line x1="5" y1="4" x2="11" y2="10"/>';
+  function syncMuteUI(){
+    muteIcon.innerHTML = muted ? SVG_OFF : SVG_ON;
+    muteBtn.classList.toggle('muted', muted);
+    muteBtn.title = muted ? 'Unmute sound' : 'Mute sound';
+  }
+  syncMuteUI();
+  muteBtn.addEventListener('click', function(){
+    muted = !muted;
+    localStorage.setItem(MUTE_KEY, muted);
+    syncMuteUI();
+  });
+})();
+
+(function(){
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let actx = null;
   function ensureCtx(){ if(!actx && AudioCtx) actx = new AudioCtx(); return actx; }
   document.addEventListener('click', ()=>{ try{ ensureCtx(); }catch(e){} }, {once:true});
 
   function clack(vol){
+    if(localStorage.getItem('stardate-muted')==='true') return;
     try{
       const ac = ensureCtx(); if(!ac) return;
       const buf = ac.createBuffer(1, ac.sampleRate*0.04, ac.sampleRate);

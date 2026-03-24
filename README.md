@@ -1,5 +1,7 @@
 # Starfleet Chronometer — Stardate
 
+**Live:** [stardate-eight.vercel.app](https://stardate-eight.vercel.app)
+
 A real-time stardate clock built with a split-flap departure board aesthetic.
 
 ---
