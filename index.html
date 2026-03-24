@@ -722,7 +722,7 @@
 
   function getMainTarget(){
     const {stardate} = calcAll();
-    const s = stardate.toFixed(1);
+    const s = (Math.floor(stardate * 10) / 10).toFixed(1);
     const dot = s.indexOf('.');
     return s.slice(0,dot).padStart(5,' ') + s.slice(dot+1);
   }
