@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stardate — Starfleet Chronometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.55);
+    --amber-glow: rgba(245,158,11,0.12);
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #161616;
+    --surface3: #1a1a1a;
+    --border: #222222;
+    --border2: #2a2a2a;
+    --text-dim: #444444;
+    --text-mid: #666666;
+    --text-muted: #888888;
+    --mono: 'Share Tech Mono', monospace;
+    --display: 'Orbitron', sans-serif;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--amber);
+    font-family: var(--mono);
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Subtle vignette */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 24px 64px;
+    gap: 0;
+  }
+
+  /* ── Header ── */
+  .site-header {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  .site-logo {
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    color: var(--amber);
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .site-meta {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  /* ── Board container ── */
+  .board-wrap {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .board-label {
+    font-family: var(--display);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.4em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  /* ── Flip board ── */
+  .ticker-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 32px 40px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    position: relative;
+  }
+
+  /* Rivets */
+  .ticker-row::before,
+  .ticker-row::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border2);
+    border: 1px solid #333;
+  }
+  .ticker-row::before { left: 14px; }
+  .ticker-row::after { right: 14px; }
+
+  .digit-group { display: flex; gap: 4px; }
+
+  .sep {
+    font-family: var(--mono);
+    font-size: 64px;
+    color: var(--amber-dim);
+    line-height: 88px;
+    margin: 0 4px;
+    align-self: center;
+    user-select: none;
+  }
+
+  .flap-cell {
+    width: 68px;
+    height: 88px;
+    position: relative;
+    border-radius: 4px;
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    overflow: hidden;
+  }
+
+  /* Horizontal split line shadow */
+  .flap-cell::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--bg);
+    z-index: 25;
+    pointer-events: none;
+  }
+
+  .char-static {
+    font-family: var(--mono);
+    font-size: 62px;
+    color: var(--amber);
+    line-height: 88px;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    text-align: center;
+    pointer-events: none;
+    z-index: 1;
+    text-shadow: 0 0 20px rgba(245,158,11,0.3);
+  }
+
+  .bottom-shade {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 50%;
+    background: #181818;
+    border-top: 1px solid #000;
+    z-index: 0;
+  }
+
+  .flap-panel {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 50%;
+    transform-origin: bottom center;
+    background: #1e1e1e;
+    overflow: hidden;
+    border-radius: 3px 3px 0 0;
+    z-index: 10;
+  }
+
+  .char-flip {
+    font-family: var(--mono);
+    font-size: 62px;
+    color: var(--amber);
+    line-height: 88px;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .flap-panel.animating { animation: flipDown 0.11s ease-in forwards; }
+
+  @keyframes flipDown {
+    0%   { transform: rotateX(0deg); }
+    100% { transform: rotateX(-90deg); }
+  }
+
+  /* ── Time strip ── */
+  .time-strip {
+    display: flex;
+    gap: 0;
+    margin-top: 12px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .time-cell {
+    flex: 1;
+    padding: 10px 16px;
+    background: var(--surface2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .time-cell:last-child { border-right: none; }
+
+  .time-cell-label {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .time-cell-value {
+    font-size: 13px;
+    color: var(--amber);
+    opacity: 0.8;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Calculation panel ── */
+  .calc-section {
+    width: 100%;
+    max-width: 860px;
+    margin-top: 48px;
+  }
+
+  .calc-section-title {
+    font-family: var(--display);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.35em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-left: 2px;
+  }
+
+  .calc-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .calc-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 24px;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .calc-row:last-child { border-bottom: none; }
+
+  .calc-row-label {
+    font-size: 11px;
+    color: var(--text-mid);
+    letter-spacing: 0.06em;
+  }
+
+  .calc-row-label em {
+    font-style: normal;
+    color: var(--text-muted);
+  }
+
+  .calc-row-value {
+    font-size: 13px;
+    color: var(--amber);
+    opacity: 0.85;
+    text-align: right;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+  }
+
+  .calc-row-value.fixed {
+    opacity: 0.45;
+  }
+
+  .calc-divider-row {
+    background: var(--surface2);
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-divider-line {
+    height: 1px;
+    background: var(--border2);
+  }
+
+  .calc-result-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 24px;
+    padding: 16px 20px;
+    background: var(--surface2);
+  }
+
+  .calc-result-label {
+    font-family: var(--display);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .calc-result-value {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--amber);
+    letter-spacing: 0.05em;
+    text-shadow: 0 0 24px rgba(245,158,11,0.35);
+  }
+
+  .calc-formula-row {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+  }
+
+  .calc-formula-row span {
+    color: var(--amber);
+    opacity: 0.55;
+  }
+
+  /* ── Footer ── */
+  .site-footer {
+    width: 100%;
+    max-width: 860px;
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer-left {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+  }
+
+  .footer-right {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+  }
+
+  .footer-right a {
+    color: var(--amber);
+    opacity: 0.4;
+    text-decoration: none;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .ticker-row { padding: 20px 24px; }
+    .flap-cell { width: 50px; height: 68px; }
+    .char-static, .char-flip { font-size: 46px; line-height: 68px; }
+    .sep { font-size: 46px; line-height: 68px; }
+    .site-header { flex-direction: column; gap: 8px; align-items: flex-start; }
+    .time-strip { flex-wrap: wrap; }
+    .time-cell { min-width: 45%; }
+    .calc-result-value { font-size: 16px; }
+  }
+
+  /* Fade-in on load */
+  .page { animation: fadeIn 0.8s ease both; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="site-header">
+    <div class="site-logo">Starfleet Chronometer</div>
+    <div class="site-meta">United Federation of Planets</div>
+  </header>
+
+  <main class="board-wrap">
+    <div class="board-label">Current Stardate</div>
+
+    <div class="ticker-row">
+      <div class="digit-group" id="digits-whole"></div>
+      <div class="sep">.</div>
+      <div class="digit-group" id="digits-frac"></div>
+    </div>
+
+    <div class="time-strip">
+      <div class="time-cell">
+        <div class="time-cell-label">UTC</div>
+        <div class="time-cell-value" id="sub-utc">--:--:--</div>
+      </div>
+      <div class="time-cell">
+        <div class="time-cell-label">Local</div>
+        <div class="time-cell-value" id="sub-local">--:--:--</div>
+      </div>
+      <div class="time-cell">
+        <div class="time-cell-label">Date (UTC)</div>
+        <div class="time-cell-value" id="sub-date">--- --, ----</div>
+      </div>
+    </div>
+  </main>
+
+  <section class="calc-section">
+    <div class="calc-section-title">Live Calculation</div>
+    <div class="calc-panel">
+      <div class="calc-row">
+        <span class="calc-row-label">Year</span>
+        <span class="calc-row-value fixed" id="c-year">2026</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-row-label">Total days in year</span>
+        <span class="calc-row-value fixed" id="c-total">365</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-row-label">Elapsed days since Jan 1 00:00:00 UTC</span>
+        <span class="calc-row-value" id="c-elapsed">—</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-row-label">Fraction of year <em>( elapsed &divide; total )</em></span>
+        <span class="calc-row-value" id="c-fraction">—</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-row-label">Fraction &times; 1000</span>
+        <span class="calc-row-value" id="c-frac1000">—</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-row-label">Whole part <em>( year &minus; 2000 ) &times; 1000</em></span>
+        <span class="calc-row-value fixed" id="c-whole">26000</span>
+      </div>
+      <div class="calc-formula-row">
+        Stardate = whole + ( fraction &times; 1000 ) &nbsp;&rarr;&nbsp; <span id="c-eq">—</span>
+      </div>
+      <div class="calc-result-row">
+        <span class="calc-result-label">Stardate</span>
+        <span class="calc-result-value" id="c-result">—</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="footer-left">Stardate = ( Year &minus; 2000 ) &times; 1000 + ( Elapsed &divide; Total ) &times; 1000</div>
+    <div class="footer-right">All times calculated in <a href="#">UTC</a></div>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let actx = null;
+  function ensureCtx(){ if(!actx && AudioCtx) actx = new AudioCtx(); return actx; }
+  document.addEventListener('click', ()=>{ try{ ensureCtx(); }catch(e){} }, {once:true});
+
+  function clack(vol){
+    try{
+      const ac = ensureCtx(); if(!ac) return;
+      const buf = ac.createBuffer(1, ac.sampleRate*0.04, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+      const src = ac.createBufferSource(); src.buffer=buf;
+      const g = ac.createGain(); g.gain.value = vol||0.15;
+      src.connect(g); g.connect(ac.destination); src.start();
+    }catch(e){}
+  }
+
+  function isLeapUTC(y){ return (y%4===0&&y%100!==0)||y%400===0; }
+
+  function calcAll(){
+    const now = Date.now();
+    const d = new Date(now);
+    const y = d.getUTCFullYear();
+    const startOfYear = Date.UTC(y, 0, 1);
+    const totalDays = isLeapUTC(y) ? 366 : 365;
+    const totalMs = totalDays * 86400000;
+    const elapsedMs = now - startOfYear;
+    const elapsedDays = elapsedMs / 86400000;
+    const fraction = elapsedMs / totalMs;
+    const frac1000 = fraction * 1000;
+    const whole = (y - 2000) * 1000;
+    const stardate = whole + frac1000;
+    return { now, d, y, totalDays, elapsedDays, fraction, frac1000, whole, stardate };
+  }
+
+  function pad(n,w){ return String(n).padStart(w,'0'); }
+  const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const CHARS = '0123456789 ';
+
+  function createCell(){
+    const cell=document.createElement('div'); cell.className='flap-cell';
+    const shade=document.createElement('div'); shade.className='bottom-shade'; cell.appendChild(shade);
+    const sc=document.createElement('div'); sc.className='char-static'; sc.textContent=' '; cell.appendChild(sc);
+    const panel=document.createElement('div'); panel.className='flap-panel';
+    const fc=document.createElement('div'); fc.className='char-flip'; fc.textContent=' '; panel.appendChild(fc);
+    cell.appendChild(panel);
+    return {cell, sc, panel, fc};
+  }
+
+  const wholeArr=[], fracArr=[];
+  function buildGroup(containerId, count, arr){
+    const c=document.getElementById(containerId);
+    for(let i=0;i<count;i++){ const obj=createCell(); arr.push(obj); c.appendChild(obj.cell); }
+  }
+  buildGroup('digits-whole',5,wholeArr);
+  buildGroup('digits-frac',1,fracArr);
+  const allCells=[...wholeArr,...fracArr];
+  const displayed=allCells.map(()=>' ');
+  let flipping=false;
+
+  function flipCellTo(idx, newChar, delay, onDone){
+    const old=displayed[idx];
+    if(old===newChar){ if(onDone) setTimeout(onDone, delay); return; }
+    setTimeout(()=>{
+      clack(0.1+Math.random()*0.1);
+      const obj=allCells[idx];
+      obj.fc.textContent=old;
+      obj.sc.textContent=newChar;
+      displayed[idx]=newChar;
+      obj.panel.classList.remove('animating');
+      void obj.panel.offsetWidth;
+      obj.panel.classList.add('animating');
+      obj.panel.addEventListener('animationend',()=>{
+        obj.panel.classList.remove('animating');
+        obj.fc.textContent=newChar;
+        if(onDone) onDone();
+      },{once:true});
+    }, delay);
+  }
+
+  function getTargetString(){
+    const {stardate} = calcAll();
+    const sdStr = stardate.toFixed(1);
+    const dot = sdStr.indexOf('.');
+    const whole = sdStr.slice(0, dot).padStart(5, ' ');
+    return whole + sdStr.slice(dot+1);
+  }
+
+  function updateSubAndCalc(){
+    const {d, y, totalDays, elapsedDays, fraction, frac1000, whole, stardate} = calcAll();
+    const uh=pad(d.getUTCHours(),2), um=pad(d.getUTCMinutes(),2), us=pad(d.getUTCSeconds(),2);
+    const lh=pad(d.getHours(),2), lm=pad(d.getMinutes(),2), ls=pad(d.getSeconds(),2);
+    document.getElementById('sub-utc').textContent = uh+':'+um+':'+us;
+    document.getElementById('sub-local').textContent = lh+':'+lm+':'+ls;
+    document.getElementById('sub-date').textContent = MONTHS[d.getUTCMonth()]+' '+d.getUTCDate()+', '+y;
+    document.getElementById('c-year').textContent = y;
+    document.getElementById('c-total').textContent = totalDays+(totalDays===366?' (leap year)':'');
+    document.getElementById('c-elapsed').textContent = elapsedDays.toFixed(8);
+    document.getElementById('c-fraction').textContent = fraction.toFixed(10);
+    document.getElementById('c-frac1000').textContent = frac1000.toFixed(6);
+    document.getElementById('c-whole').textContent = whole;
+    document.getElementById('c-eq').textContent = whole+' + '+frac1000.toFixed(4);
+    document.getElementById('c-result').textContent = stardate.toFixed(4);
+  }
+
+  function rollThenSettle(targetStr, onComplete){
+    if(flipping) return;
+    flipping=true;
+    let doneCount=0;
+    const total=allCells.length;
+    allCells.forEach((_,idx)=>{
+      const target=targetStr[idx]||' ';
+      const startIdx=Math.max(0,CHARS.indexOf(displayed[idx]));
+      const endIdx=CHARS.indexOf(target)<0?0:CHARS.indexOf(target);
+      const steps=endIdx>=startIdx?endIdx-startIdx:(CHARS.length-startIdx)+endIdx;
+      const totalSteps=(Math.floor(Math.random()*3)+2)*CHARS.length+steps;
+      let step=0;
+      function doStep(){
+        if(step>=totalSteps){
+          flipCellTo(idx,target,0,()=>{ doneCount++; if(doneCount>=total){flipping=false;if(onComplete)onComplete();} });
+          return;
+        }
+        const ch=CHARS[(startIdx+step)%CHARS.length];
+        clack(step<totalSteps-4?0.05:0.14);
+        allCells[idx].sc.textContent=ch;
+        allCells[idx].fc.textContent=displayed[idx];
+        displayed[idx]=ch;
+        step++;
+        setTimeout(doStep,55);
+      }
+      setTimeout(doStep,idx*50);
+    });
+  }
+
+  function flipChangedDigits(targetStr){
+    if(flipping) return;
+    let delay=0;
+    allCells.forEach((_,idx)=>{
+      const target=targetStr[idx]||' ';
+      if(target!==displayed[idx]){ flipCellTo(idx,target,delay,null); delay+=60; }
+    });
+  }
+
+  function scheduleRandomUpdate(){
+    setTimeout(()=>{
+      if(!flipping){ rollThenSettle(getTargetString(),()=>{ updateSubAndCalc(); scheduleRandomUpdate(); }); }
+      else { scheduleRandomUpdate(); }
+    }, 30000+Math.random()*570000);
+  }
+
+  rollThenSettle(getTargetString(),()=>{
+    updateSubAndCalc();
+    scheduleRandomUpdate();
+    setInterval(()=>{ if(!flipping){ flipChangedDigits(getTargetString()); } updateSubAndCalc(); }, 1000);
+  });
+})();
+</script>
+</body>
+</html>
