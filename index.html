@@ -1,5 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
+<script>
+(function(){
+  var t=localStorage.getItem('stardate-theme')||'system';
+  var dark=(t==='dark')||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+})();
+</script>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +19,9 @@
   :root {
     --amber: #f59e0b;
     --amber-dim: rgba(245,158,11,0.55);
-    --amber-glow: rgba(245,158,11,0.12);
+    --amber-sub: rgba(245,158,11,0.45);
+    --amber-glow: rgba(245,158,11,0.25);
+    --amber-glow-strong: rgba(245,158,11,0.30);
     --bg: #0a0a0a;
     --surface: #111111;
     --surface2: #161616;
@@ -24,6 +33,37 @@
     --text-muted: #888888;
     --mono: 'Share Tech Mono', monospace;
     --display: 'Orbitron', sans-serif;
+    --flap-bg: #1e1e1e;
+    --flap-bg-small: #1c1c1c;
+    --bottom-shade-bg: #181818;
+    --bottom-shade-border: #000;
+    --tick-corner-border: #333;
+    --scanlines: rgba(0,0,0,0.08);
+    --vignette: rgba(0,0,0,0.6);
+  }
+
+  [data-theme="light"] {
+    --amber: #b45309;
+    --amber-dim: rgba(180,83,9,0.55);
+    --amber-sub: rgba(180,83,9,0.45);
+    --amber-glow: rgba(180,83,9,0.18);
+    --amber-glow-strong: rgba(180,83,9,0.22);
+    --bg: #f5f3ef;
+    --surface: #ebe8e2;
+    --surface2: #e4e0d8;
+    --surface3: #ddd8d0;
+    --border: #ccc7bc;
+    --border2: #bfb9ad;
+    --text-dim: #9a8f7e;
+    --text-mid: #78695a;
+    --text-muted: #60524a;
+    --flap-bg: #d4cfc8;
+    --flap-bg-small: #d1ccc5;
+    --bottom-shade-bg: #ccc6be;
+    --bottom-shade-border: rgba(0,0,0,0.12);
+    --tick-corner-border: #aea9a2;
+    --scanlines: rgba(0,0,0,0.02);
+    --vignette: rgba(0,0,0,0.07);
   }
 
   html, body {
@@ -34,7 +74,6 @@
     overflow-x: hidden;
   }
 
-  /* Scanline overlay */
   body::before {
     content: '';
     position: fixed;
@@ -43,19 +82,18 @@
       0deg,
       transparent,
       transparent 2px,
-      rgba(0,0,0,0.08) 2px,
-      rgba(0,0,0,0.08) 4px
+      var(--scanlines) 2px,
+      var(--scanlines) 4px
     );
     pointer-events: none;
     z-index: 1000;
   }
 
-  /* Subtle vignette */
   body::after {
     content: '';
     position: fixed;
     inset: 0;
-    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+    background: radial-gradient(ellipse at center, transparent 50%, var(--vignette) 100%);
     pointer-events: none;
     z-index: 999;
   }
@@ -66,13 +104,11 @@
     flex-direction: column;
     align-items: center;
     padding: 48px 24px 64px;
-    gap: 0;
   }
 
-  /* ── Header ── */
   .site-header {
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -98,10 +134,9 @@
     text-transform: uppercase;
   }
 
-  /* ── Board container ── */
   .board-wrap {
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -117,48 +152,57 @@
     margin-bottom: 20px;
   }
 
-  /* ── Flip board ── */
   .ticker-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 32px 40px;
+    padding: 28px 36px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
     position: relative;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
-  /* Rivets */
   .ticker-row::before,
   .ticker-row::after {
     content: '';
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 8px;
-    height: 8px;
+    width: 8px; height: 8px;
     border-radius: 50%;
     background: var(--border2);
-    border: 1px solid #333;
+    border: 1px solid var(--tick-corner-border);
   }
   .ticker-row::before { left: 14px; }
-  .ticker-row::after { right: 14px; }
+  .ticker-row::after  { right: 14px; }
 
   .digit-group { display: flex; gap: 4px; }
 
-  .sep {
+  .sep-dot {
     font-family: var(--mono);
     font-size: 64px;
     color: var(--amber-dim);
     line-height: 88px;
-    margin: 0 4px;
+    margin: 0 2px;
     align-self: center;
     user-select: none;
   }
 
+  .pipe-sep {
+    width: 2px;
+    height: 66px;
+    background: var(--border2);
+    border-radius: 1px;
+    align-self: center;
+    margin: 0 12px;
+    flex-shrink: 0;
+  }
+
   .flap-cell {
-    width: 68px;
+    width: 66px;
     height: 88px;
     position: relative;
     border-radius: 4px;
@@ -167,7 +211,11 @@
     overflow: hidden;
   }
 
-  /* Horizontal split line shadow */
+  .flap-cell.small {
+    width: 48px;
+    height: 64px;
+  }
+
   .flap-cell::after {
     content: '';
     position: absolute;
@@ -181,7 +229,7 @@
 
   .char-static {
     font-family: var(--mono);
-    font-size: 62px;
+    font-size: 60px;
     color: var(--amber);
     line-height: 88px;
     position: absolute;
@@ -189,15 +237,22 @@
     text-align: center;
     pointer-events: none;
     z-index: 1;
-    text-shadow: 0 0 20px rgba(245,158,11,0.3);
+    text-shadow: 0 0 20px var(--amber-glow);
+  }
+
+  .flap-cell.small .char-static {
+    font-size: 44px;
+    line-height: 64px;
+    color: var(--amber-sub);
+    text-shadow: none;
   }
 
   .bottom-shade {
     position: absolute;
     bottom: 0; left: 0; right: 0;
     height: 50%;
-    background: #181818;
-    border-top: 1px solid #000;
+    background: var(--bottom-shade-bg);
+    border-top: 1px solid var(--bottom-shade-border);
     z-index: 0;
   }
 
@@ -206,21 +261,29 @@
     top: 0; left: 0; right: 0;
     height: 50%;
     transform-origin: bottom center;
-    background: #1e1e1e;
+    background: var(--flap-bg);
     overflow: hidden;
     border-radius: 3px 3px 0 0;
     z-index: 10;
   }
 
+  .flap-cell.small .flap-panel { background: var(--flap-bg-small); }
+
   .char-flip {
     font-family: var(--mono);
-    font-size: 62px;
+    font-size: 60px;
     color: var(--amber);
     line-height: 88px;
     position: absolute;
     top: 0; left: 0; right: 0;
     text-align: center;
     pointer-events: none;
+  }
+
+  .flap-cell.small .char-flip {
+    font-size: 44px;
+    line-height: 64px;
+    color: var(--amber-sub);
   }
 
   .flap-panel.animating { animation: flipDown 0.11s ease-in forwards; }
@@ -230,10 +293,8 @@
     100% { transform: rotateX(-90deg); }
   }
 
-  /* ── Time strip ── */
   .time-strip {
     display: flex;
-    gap: 0;
     margin-top: 12px;
     width: 100%;
     border: 1px solid var(--border);
@@ -266,10 +327,9 @@
     letter-spacing: 0.08em;
   }
 
-  /* ── Calculation panel ── */
   .calc-section {
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     margin-top: 48px;
   }
 
@@ -306,10 +366,9 @@
     color: var(--text-mid);
     letter-spacing: 0.06em;
   }
-
   .calc-row-label em {
     font-style: normal;
-    color: var(--text-muted);
+    color: var(--text-dim);
   }
 
   .calc-row-value {
@@ -320,21 +379,16 @@
     white-space: nowrap;
     letter-spacing: 0.04em;
   }
+  .calc-row-value.fixed { opacity: 0.4; }
 
-  .calc-row-value.fixed {
-    opacity: 0.45;
-  }
-
-  .calc-divider-row {
-    background: var(--surface2);
-    padding: 8px 20px;
+  .calc-formula-row {
+    padding: 10px 20px;
     border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
   }
-
-  .calc-divider-line {
-    height: 1px;
-    background: var(--border2);
-  }
+  .calc-formula-row span { color: var(--amber); opacity: 0.55; }
 
   .calc-result-row {
     display: grid;
@@ -360,26 +414,12 @@
     font-weight: 700;
     color: var(--amber);
     letter-spacing: 0.05em;
-    text-shadow: 0 0 24px rgba(245,158,11,0.35);
+    text-shadow: 0 0 24px var(--amber-glow-strong);
   }
 
-  .calc-formula-row {
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--border);
-    font-size: 11px;
-    color: var(--text-dim);
-    letter-spacing: 0.06em;
-  }
-
-  .calc-formula-row span {
-    color: var(--amber);
-    opacity: 0.55;
-  }
-
-  /* ── Footer ── */
   .site-footer {
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     margin-top: 48px;
     padding-top: 24px;
     border-top: 1px solid var(--border);
@@ -402,29 +442,64 @@
     color: var(--text-dim);
   }
 
-  .footer-right a {
-    color: var(--amber);
-    opacity: 0.4;
-    text-decoration: none;
-  }
-
-  /* ── Responsive ── */
-  @media (max-width: 600px) {
-    .ticker-row { padding: 20px 24px; }
-    .flap-cell { width: 50px; height: 68px; }
-    .char-static, .char-flip { font-size: 46px; line-height: 68px; }
-    .sep { font-size: 46px; line-height: 68px; }
+  @media (max-width: 680px) {
+    .ticker-row { padding: 20px 20px; gap: 5px; }
+    .flap-cell { width: 48px; height: 66px; }
+    .flap-cell.small { width: 36px; height: 50px; }
+    .char-static, .char-flip { font-size: 44px; line-height: 66px; }
+    .flap-cell.small .char-static, .flap-cell.small .char-flip { font-size: 32px; line-height: 50px; }
+    .sep-dot { font-size: 44px; line-height: 66px; }
+    .pipe-sep { height: 50px; margin: 0 8px; }
     .site-header { flex-direction: column; gap: 8px; align-items: flex-start; }
     .time-strip { flex-wrap: wrap; }
     .time-cell { min-width: 45%; }
     .calc-result-value { font-size: 16px; }
   }
 
-  /* Fade-in on load */
   .page { animation: fadeIn 0.8s ease both; }
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px;
+    gap: 1px;
+  }
+
+  .theme-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 22px;
+    border-radius: 14px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: var(--text-dim);
+    transition: background 0.15s, color 0.15s;
+    padding: 0;
+  }
+
+  .theme-btn svg { display: block; }
+
+  .theme-btn:hover:not(.active) { color: var(--text-muted); }
+
+  .theme-btn.active {
+    background: var(--surface3);
+    color: var(--amber);
   }
 </style>
 </head>
@@ -433,7 +508,36 @@
 
   <header class="site-header">
     <div class="site-logo">Starfleet Chronometer</div>
-    <div class="site-meta">United Federation of Planets</div>
+    <div class="header-right">
+      <div class="site-meta">United Federation of Planets</div>
+      <div class="theme-toggle" id="theme-toggle">
+        <button class="theme-btn" data-mode="system" title="System">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="2" width="12" height="8" rx="1"/>
+            <line x1="4" y1="13" x2="10" y2="13"/>
+            <line x1="7" y1="10" x2="7" y2="13"/>
+          </svg>
+        </button>
+        <button class="theme-btn" data-mode="light" title="Light">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+            <circle cx="7" cy="7" r="2.5"/>
+            <line x1="7" y1="1" x2="7" y2="2.5"/>
+            <line x1="7" y1="11.5" x2="7" y2="13"/>
+            <line x1="1" y1="7" x2="2.5" y2="7"/>
+            <line x1="11.5" y1="7" x2="13" y2="7"/>
+            <line x1="2.93" y1="2.93" x2="4" y2="4"/>
+            <line x1="10" y1="10" x2="11.07" y2="11.07"/>
+            <line x1="11.07" y1="2.93" x2="10" y2="4"/>
+            <line x1="4" y1="10" x2="2.93" y2="11.07"/>
+          </svg>
+        </button>
+        <button class="theme-btn" data-mode="dark" title="Dark">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11.5 8.5A5 5 0 0 1 5.5 2.5a5 5 0 1 0 6 6z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
   </header>
 
   <main class="board-wrap">
@@ -441,8 +545,10 @@
 
     <div class="ticker-row">
       <div class="digit-group" id="digits-whole"></div>
-      <div class="sep">.</div>
+      <div class="sep-dot">.</div>
       <div class="digit-group" id="digits-frac"></div>
+      <div class="pipe-sep"></div>
+      <div class="digit-group" id="digits-sub"></div>
     </div>
 
     <div class="time-strip">
@@ -500,12 +606,35 @@
 
   <footer class="site-footer">
     <div class="footer-left">Stardate = ( Year &minus; 2000 ) &times; 1000 + ( Elapsed &divide; Total ) &times; 1000</div>
-    <div class="footer-right">All times calculated in <a href="#">UTC</a></div>
+    <div class="footer-right">All times calculated in UTC</div>
   </footer>
 
 </div>
 
 <script>
+(function(){
+  var KEY = 'stardate-theme';
+  function applyTheme(mode) {
+    var dark = (mode==='dark') || (mode==='system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.querySelectorAll('.theme-btn').forEach(function(btn){
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+  }
+  var currentMode = localStorage.getItem(KEY) || 'system';
+  applyTheme(currentMode);
+  document.getElementById('theme-toggle').addEventListener('click', function(e){
+    var btn = e.target.closest('.theme-btn');
+    if (!btn) return;
+    currentMode = btn.dataset.mode;
+    localStorage.setItem(KEY, currentMode);
+    applyTheme(currentMode);
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){
+    if (currentMode === 'system') applyTheme('system');
+  });
+})();
+
 (function(){
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let actx = null;
@@ -546,121 +675,169 @@
   const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const CHARS = '0123456789 ';
 
-  function createCell(){
-    const cell=document.createElement('div'); cell.className='flap-cell';
-    const shade=document.createElement('div'); shade.className='bottom-shade'; cell.appendChild(shade);
-    const sc=document.createElement('div'); sc.className='char-static'; sc.textContent=' '; cell.appendChild(sc);
-    const panel=document.createElement('div'); panel.className='flap-panel';
-    const fc=document.createElement('div'); fc.className='char-flip'; fc.textContent=' '; panel.appendChild(fc);
+  function createCell(small){
+    const cell = document.createElement('div');
+    cell.className = small ? 'flap-cell small' : 'flap-cell';
+    const shade = document.createElement('div'); shade.className='bottom-shade'; cell.appendChild(shade);
+    const sc = document.createElement('div'); sc.className='char-static'; sc.textContent=' '; cell.appendChild(sc);
+    const panel = document.createElement('div'); panel.className='flap-panel';
+    const fc = document.createElement('div'); fc.className='char-flip'; fc.textContent=' '; panel.appendChild(fc);
     cell.appendChild(panel);
     return {cell, sc, panel, fc};
   }
 
-  const wholeArr=[], fracArr=[];
-  function buildGroup(containerId, count, arr){
-    const c=document.getElementById(containerId);
-    for(let i=0;i<count;i++){ const obj=createCell(); arr.push(obj); c.appendChild(obj.cell); }
-  }
-  buildGroup('digits-whole',5,wholeArr);
-  buildGroup('digits-frac',1,fracArr);
-  const allCells=[...wholeArr,...fracArr];
-  const displayed=allCells.map(()=>' ');
-  let flipping=false;
+  const wholeArr=[], fracArr=[], subArr=[];
 
-  function flipCellTo(idx, newChar, delay, onDone){
-    const old=displayed[idx];
+  function buildGroup(id, count, arr, small){
+    const c = document.getElementById(id);
+    for(let i=0;i<count;i++){ const obj=createCell(small); arr.push(obj); c.appendChild(obj.cell); }
+  }
+  buildGroup('digits-whole', 5, wholeArr, false);
+  buildGroup('digits-frac',  1, fracArr,  false);
+  buildGroup('digits-sub',   4, subArr,   true);
+
+  const mainCells = [...wholeArr, ...fracArr];
+  const mainDisp  = mainCells.map(()=>' ');
+  const subDisp   = subArr.map(()=>' ');
+  let flipping = false;
+
+  function flipCell(obj, dispArr, idx, newChar, delay, onDone){
+    const old = dispArr[idx];
     if(old===newChar){ if(onDone) setTimeout(onDone, delay); return; }
     setTimeout(()=>{
-      clack(0.1+Math.random()*0.1);
-      const obj=allCells[idx];
-      obj.fc.textContent=old;
-      obj.sc.textContent=newChar;
-      displayed[idx]=newChar;
+      clack(0.08+Math.random()*0.08);
+      obj.fc.textContent = old;
+      obj.sc.textContent = newChar;
+      dispArr[idx] = newChar;
       obj.panel.classList.remove('animating');
       void obj.panel.offsetWidth;
       obj.panel.classList.add('animating');
-      obj.panel.addEventListener('animationend',()=>{
+      obj.panel.addEventListener('animationend', ()=>{
         obj.panel.classList.remove('animating');
-        obj.fc.textContent=newChar;
+        obj.fc.textContent = newChar;
         if(onDone) onDone();
-      },{once:true});
+      }, {once:true});
     }, delay);
   }
 
-  function getTargetString(){
+  function getMainTarget(){
     const {stardate} = calcAll();
-    const sdStr = stardate.toFixed(1);
-    const dot = sdStr.indexOf('.');
-    const whole = sdStr.slice(0, dot).padStart(5, ' ');
-    return whole + sdStr.slice(dot+1);
+    const s = stardate.toFixed(1);
+    const dot = s.indexOf('.');
+    return s.slice(0,dot).padStart(5,' ') + s.slice(dot+1);
   }
 
-  function updateSubAndCalc(){
+  function getSubTarget(){
+    const {frac1000} = calcAll();
+    // frac1000 e.g. 226.1177  — main board shows the integer and first decimal (226.1)
+    // sub shows the next 4 digits after that first decimal place → "1177"
+    const s = frac1000.toFixed(6);  // "226.117700"
+    const dot = s.indexOf('.');
+    return s.slice(dot+2, dot+6).padStart(4,'0');
+  }
+
+  function updateDisplay(){
     const {d, y, totalDays, elapsedDays, fraction, frac1000, whole, stardate} = calcAll();
     const uh=pad(d.getUTCHours(),2), um=pad(d.getUTCMinutes(),2), us=pad(d.getUTCSeconds(),2);
-    const lh=pad(d.getHours(),2), lm=pad(d.getMinutes(),2), ls=pad(d.getSeconds(),2);
-    document.getElementById('sub-utc').textContent = uh+':'+um+':'+us;
+    const lh=pad(d.getHours(),2),    lm=pad(d.getMinutes(),2),    ls=pad(d.getSeconds(),2);
+
+    document.getElementById('sub-utc').textContent   = uh+':'+um+':'+us;
     document.getElementById('sub-local').textContent = lh+':'+lm+':'+ls;
-    document.getElementById('sub-date').textContent = MONTHS[d.getUTCMonth()]+' '+d.getUTCDate()+', '+y;
-    document.getElementById('c-year').textContent = y;
-    document.getElementById('c-total').textContent = totalDays+(totalDays===366?' (leap year)':'');
-    document.getElementById('c-elapsed').textContent = elapsedDays.toFixed(8);
+    document.getElementById('sub-date').textContent  = MONTHS[d.getUTCMonth()]+' '+d.getUTCDate()+', '+y;
+
+    document.getElementById('c-year').textContent     = y;
+    document.getElementById('c-total').textContent    = totalDays+(totalDays===366?' (leap year)':'');
+    document.getElementById('c-elapsed').textContent  = elapsedDays.toFixed(8);
     document.getElementById('c-fraction').textContent = fraction.toFixed(10);
     document.getElementById('c-frac1000').textContent = frac1000.toFixed(6);
-    document.getElementById('c-whole').textContent = whole;
-    document.getElementById('c-eq').textContent = whole+' + '+frac1000.toFixed(4);
-    document.getElementById('c-result').textContent = stardate.toFixed(4);
+    document.getElementById('c-whole').textContent    = whole;
+    document.getElementById('c-eq').textContent       = whole+' + '+frac1000.toFixed(4);
+    document.getElementById('c-result').textContent   = stardate.toFixed(6);
   }
 
-  function rollThenSettle(targetStr, onComplete){
+  function rollThenSettle(onComplete){
     if(flipping) return;
-    flipping=true;
-    let doneCount=0;
-    const total=allCells.length;
-    allCells.forEach((_,idx)=>{
-      const target=targetStr[idx]||' ';
-      const startIdx=Math.max(0,CHARS.indexOf(displayed[idx]));
-      const endIdx=CHARS.indexOf(target)<0?0:CHARS.indexOf(target);
-      const steps=endIdx>=startIdx?endIdx-startIdx:(CHARS.length-startIdx)+endIdx;
-      const totalSteps=(Math.floor(Math.random()*3)+2)*CHARS.length+steps;
-      let step=0;
-      function doStep(){
-        if(step>=totalSteps){
-          flipCellTo(idx,target,0,()=>{ doneCount++; if(doneCount>=total){flipping=false;if(onComplete)onComplete();} });
-          return;
-        }
-        const ch=CHARS[(startIdx+step)%CHARS.length];
-        clack(step<totalSteps-4?0.05:0.14);
-        allCells[idx].sc.textContent=ch;
-        allCells[idx].fc.textContent=displayed[idx];
-        displayed[idx]=ch;
+    flipping = true;
+    let done = 0;
+    const total = mainCells.length + subArr.length;
+    const checkDone = ()=>{ done++; if(done>=total){ flipping=false; if(onComplete) onComplete(); } };
+
+    const mt = getMainTarget();
+    mainCells.forEach((_,idx)=>{
+      const target = mt[idx]||' ';
+      const si = Math.max(0, CHARS.indexOf(mainDisp[idx]));
+      const ei = CHARS.indexOf(target)<0?0:CHARS.indexOf(target);
+      const steps = ei>=si ? ei-si : (CHARS.length-si)+ei;
+      const tot = (Math.floor(Math.random()*3)+2)*CHARS.length + steps;
+      let step = 0;
+      function go(){
+        if(step>=tot){ flipCell(mainCells[idx],mainDisp,idx,target,0,checkDone); return; }
+        const ch = CHARS[(si+step)%CHARS.length];
+        clack(step<tot-4?0.04:0.13);
+        mainCells[idx].sc.textContent = ch;
+        mainCells[idx].fc.textContent = mainDisp[idx];
+        mainDisp[idx] = ch;
         step++;
-        setTimeout(doStep,55);
+        setTimeout(go, 55);
       }
-      setTimeout(doStep,idx*50);
+      setTimeout(go, idx*50);
+    });
+
+    const st = getSubTarget();
+    subArr.forEach((_,idx)=>{
+      const target = st[idx]||'0';
+      const si = Math.max(0, CHARS.indexOf(subDisp[idx]));
+      const ei = CHARS.indexOf(target)<0?0:CHARS.indexOf(target);
+      const steps = ei>=si ? ei-si : (CHARS.length-si)+ei;
+      const tot = (Math.floor(Math.random()*2)+1)*CHARS.length + steps;
+      let step = 0;
+      function go(){
+        if(step>=tot){ flipCell(subArr[idx],subDisp,idx,target,0,checkDone); return; }
+        const ch = CHARS[(si+step)%CHARS.length];
+        clack(0.03);
+        subArr[idx].sc.textContent = ch;
+        subArr[idx].fc.textContent = subDisp[idx];
+        subDisp[idx] = ch;
+        step++;
+        setTimeout(go, 40);
+      }
+      setTimeout(go, (mainCells.length+idx)*50);
     });
   }
 
-  function flipChangedDigits(targetStr){
+  function tickMain(){
     if(flipping) return;
-    let delay=0;
-    allCells.forEach((_,idx)=>{
-      const target=targetStr[idx]||' ';
-      if(target!==displayed[idx]){ flipCellTo(idx,target,delay,null); delay+=60; }
+    const mt = getMainTarget();
+    let delay = 0;
+    mainCells.forEach((_,idx)=>{
+      const t = mt[idx]||' ';
+      if(t!==mainDisp[idx]){ flipCell(mainCells[idx],mainDisp,idx,t,delay,null); delay+=60; }
     });
   }
 
-  function scheduleRandomUpdate(){
+  function tickSub(){
+    const st = getSubTarget();
+    subArr.forEach((_,idx)=>{
+      const t = st[idx]||'0';
+      if(t!==subDisp[idx]) flipCell(subArr[idx],subDisp,idx,t,0,null);
+    });
+  }
+
+  function scheduleRandom(){
     setTimeout(()=>{
-      if(!flipping){ rollThenSettle(getTargetString(),()=>{ updateSubAndCalc(); scheduleRandomUpdate(); }); }
-      else { scheduleRandomUpdate(); }
+      if(!flipping){ rollThenSettle(()=>{ updateDisplay(); scheduleRandom(); }); }
+      else { scheduleRandom(); }
     }, 30000+Math.random()*570000);
   }
 
-  rollThenSettle(getTargetString(),()=>{
-    updateSubAndCalc();
-    scheduleRandomUpdate();
-    setInterval(()=>{ if(!flipping){ flipChangedDigits(getTargetString()); } updateSubAndCalc(); }, 1000);
+  rollThenSettle(()=>{
+    updateDisplay();
+    scheduleRandom();
+    setInterval(()=>{
+      if(!flipping) tickMain();
+      tickSub();
+      updateDisplay();
+    }, 1000);
   });
 })();
 </script>
